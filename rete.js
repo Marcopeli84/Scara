@@ -1,9 +1,15 @@
 /* Scara: i messaggi passano da server di appoggio pubblici (MQTT su WebSocket), cifrati.
    Ogni telefono si collega solo in uscita: funziona con Wi-Fi diverse e con i dati mobili.
-   Si usano tre server insieme: se uno non risponde restano gli altri. Il primo usa la porta 443, che passa quasi ovunque. */
+   Si usano più server insieme: se uno non risponde restano gli altri. I primi due usano la porta 443, che passa quasi ovunque. */
 (function () {
   'use strict';
-  const SERVER = ['wss://mqtt.eclipseprojects.io:443/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+  const SERVER = [
+    /* Porta 443 (utente pubblico dichiarato dal servizio). */
+    { url: 'wss://public.cloud.shiftr.io', username: 'public', password: 'public' },
+    { url: 'wss://demo.tbmq.io/mqtt', username: 'demo' },
+    'wss://broker.emqx.io:8084/mqtt',
+    'wss://broker.hivemq.com:8884/mqtt'
+  ];
   const testo = new TextEncoder(), lettore = new TextDecoder();
   const impronta = async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', testo.encode(s)));
   const esa = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
@@ -37,8 +43,10 @@
     }
 
     function collega() {
-      clienti = (server || SERVER).map((url) => {
+      clienti = (server || SERVER).map((voce) => {
+        const { url, ...accesso } = typeof voce === 'string' ? { url: voce } : voce;
         const c = window.mqtt.connect(url, {
+          ...accesso,
           clientId: 'scara' + esa(crypto.getRandomValues(new Uint8Array(8))),
           clean: true, keepalive: 30, reconnectPeriod: 3000, connectTimeout: 8000
         });
