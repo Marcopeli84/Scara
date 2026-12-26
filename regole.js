@@ -297,6 +297,22 @@
     p.fase = 'fine'; p.scadenza = null; p.proposta = null; p.n++;
   }
 
+  function pausa(p, adesso) {
+    if (p.fase !== 'gioco') return { errore: 'Adesso non si può mettere in pausa.' };
+    p.restano = p.scadenza ? Math.max(1000, p.scadenza - adesso) : null;
+    p.scadenza = null; p.fase = 'pausa';
+    annota(p, 'Partita in pausa.'); p.n++;
+    return { ok: true };
+  }
+
+  function riprendi(p, adesso) {
+    if (p.fase !== 'pausa') return { errore: 'La partita non è in pausa.' };
+    p.fase = 'gioco';
+    p.scadenza = p.restano ? adesso + p.restano : null;
+    annota(p, 'La partita riprende.'); p.n++;
+    return { ok: true };
+  }
+
   function scadenzaTempo(p, adesso) {
     if (p.fase === 'gioco' && p.scadenza && adesso >= p.scadenza) {
       passa(p, p.giocatori[p.turno].id, adesso, true);
@@ -324,7 +340,7 @@
   }
 
   const R = { N, CENTRO, LEGGIO, TEMPO, VALORI, CLASSICO, SIGLE, premio, sacchetto, nuovaPartita, avvia, analizza,
-    nonValide, gioca, vota, cambia, passa, puoCambiare, riprendiJolly, chiudi, scadenzaTempo, vista, avviaTempo };
+    nonValide, gioca, vota, cambia, passa, puoCambiare, riprendiJolly, chiudi, scadenzaTempo, vista, avviaTempo, pausa, riprendi };
   if (typeof module !== 'undefined' && module.exports) module.exports = R;
   else root.Regole = R;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

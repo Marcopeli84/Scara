@@ -38,12 +38,13 @@
   </fieldset>
   <button id="b-avvia" class="primario" hidden>Inizia la partita</button>
   <p id="stato-attesa" class="tenue" role="status"></p>
+  <button id="b-interrompi-attesa">Interrompi</button>
 </section>
 
 <section id="s-gioco" class="schermo" hidden>
   <header>
     <div id="punteggi"></div>
-    <div id="barra"><strong id="turno"></strong><span id="tempo"></span></div>
+    <div id="barra"><strong id="turno"></strong><span id="tempo"></span><button id="b-interrompi" class="interrompi">Interrompi</button></div>
   </header>
   <div id="cornice"><div id="tabellone"></div></div>
   <div id="sotto">
@@ -71,8 +72,6 @@
         <li>Fine: sacchetto vuoto e un leggio finito. Chi chiude prende i punti rimasti agli altri, che li perdono. Un jolly rimasto vale 30.</li>
       </ul>
     </details>
-    <button id="b-fine" hidden>Termina la partita</button>
-    <button id="b-esci">Esci</button>
   </div>
 </section>
 

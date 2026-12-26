@@ -283,13 +283,12 @@
       punteggi.append(d);
     });
     const chi = V.giocatori[V.turno];
-    $('turno').textContent = V.fase === 'fine' ? 'Partita finita' : mioTurno() ? 'Tocca a te' : 'Tocca a ' + chi.nome + (chi.online ? '' : ' (scollegato)');
+    $('turno').textContent = V.fase === 'fine' ? 'Partita finita' : V.fase === 'pausa' ? 'In pausa' : mioTurno() ? 'Tocca a te' : 'Tocca a ' + chi.nome + (chi.online ? '' : ' (scollegato)');
     disegnaTabellone();
     disegnaLeggio();
     $('sacco').textContent = 'Nel sacchetto: ' + V.sacchetto + ' tessere';
     const reg = $('registro'); reg.textContent = '';
     V.registro.slice(0, 5).forEach((t) => reg.append(el('li', t)));
-    $('b-fine').hidden = !(ruolo === 'host' && V.fase !== 'fine');
     disegnaFinestre();
   }
 
@@ -404,6 +403,14 @@
         if (p.di !== V.io && !p.votato) f.append(bottone('Accetto', () => invia({ a: 'voto', si: true }), 'primario'), bottone('Rifiuto', () => invia({ a: 'voto', si: false })));
         else f.append(el('p', 'Aspetto il voto…'));
       });
+    } else if (V.fase === 'pausa') {
+      finestra('pausa', (f) => {
+        f.append(el('h2', 'Partita in pausa'));
+        if (ruolo === 'host') f.append(el('p', 'Puoi anche chiudere la pagina e riprendere entro 24 ore.'),
+          bottone('Riprendi', () => { finestra(null); R.riprendi(partita, Date.now()); diffondi(); }, 'primario'),
+          bottone('Termina e mostra la classifica', termina));
+        else f.append(el('p', 'Aspetto che chi ha creato la partita la riprenda.'), bottone('Esci', interrompi));
+      });
     } else if (V.fase === 'fine') {
       if (aperta === 'chiusa') return;
       finestra('fine' + V.n, (f) => {
@@ -413,7 +420,7 @@
         if (ruolo === 'host') f.append(bottone('Rivincita', () => { finestra(null); R.avvia(partita, Date.now()); bozza = []; leggio = []; diffondi(); }, 'primario'));
         f.append(bottone('Guarda il tabellone', () => { $('velo').hidden = true; $('finestra').dataset.chiave = 'chiusa'; }));
       });
-    } else if (aperta.startsWith('voto') || aperta.startsWith('fine') || aperta === 'chiusa' || (!mioTurno() && (aperta === 'male' || aperta.startsWith('alfabeto')))) finestra(null);
+    } else if (aperta.startsWith('voto') || aperta.startsWith('fine') || aperta === 'pausa' || aperta === 'chiusa' || (!mioTurno() && (aperta === 'male' || aperta.startsWith('alfabeto')))) finestra(null);
   }
 
   setInterval(() => {
@@ -436,11 +443,22 @@
   $('b-passa').onclick = () => chiedi('Passi il turno?', () => { bozza = []; invia({ a: 'passa' }); });
   $('b-cambia').onclick = () => chiedi('Cambi tutte le 8 lettere e perdi il turno?', () => { bozza = []; invia({ a: 'cambia' }); });
   $('b-zoom').onclick = () => zoomSu(bozza.length ? bozza[bozza.length - 1].i : R.CENTRO, !grande);
-  $('b-fine').onclick = () => chiedi('Terminare la partita per tutti?', () => { R.chiudi(partita, null); diffondi(); });
-  $('b-esci').onclick = () => chiedi(ruolo === 'host' ? 'Uscendo chiudi la partita per tutti. Esci?' : 'Uscire dalla partita?', () => {
+  function esci() {
     if (ruolo === 'host') togli('scara-host'); else togli('scara-ultima');
     location.href = location.pathname + (prova ? '?srv=' + prova : '');
-  });
+  }
+  function termina() { finestra(null); R.chiudi(partita, null); diffondi(); }
+  function interrompi() {
+    if (ruolo !== 'host') return chiedi('Uscire dalla partita? Puoi rientrare con lo stesso link.', esci);
+    if (V.fase === 'attesa') return chiedi('Annullare la partita?', esci);
+    if (V.fase === 'fine') return chiedi('Chiudere la partita e uscire?', esci);
+    finestra('interrompi', (f) => f.append(el('p', 'Interrompere la partita?'),
+      bottone('Metti in pausa', () => { finestra(null); R.pausa(partita, Date.now()); diffondi(); }, 'primario'),
+      bottone('Termina e mostra la classifica', termina),
+      bottone('Annulla', () => { finestra(null); disegna(); })));
+  }
+  $('b-interrompi').onclick = interrompi;
+  $('b-interrompi-attesa').onclick = interrompi;
   $('b-avvia').onclick = () => {
     Object.assign(partita.opz, { tempo: $('o-tempo').checked, bonusSempre: $('o-bonus').checked, sigle: $('o-sigle').checked, set: $('o-estere').checked ? 'esteso' : 'classico' });
     const r = R.avvia(partita, Date.now());
@@ -468,7 +486,16 @@
   });
 
   if (codiceInvito) {
-    $('b-crea').hidden = true; $('b-entra').hidden = false;
+    $('b-entra').hidden = false;
+    /* Anche chi arriva da un invito può aprire una partita sua. */
+    $('b-crea').textContent = 'Crea una nuova partita'; $('b-crea').classList.remove('primario');
+    $('b-crea').onclick = () => {
+      if (!nomeScelto()) return;
+      if (ruolo === 'ospite') { fermato = true; conn = null; if (peer) peer.destroy(); }
+      history.replaceState(null, '', location.pathname + (prova ? '?srv=' + prova : ''));
+      $('b-entra').hidden = true; $('stato-inizio').textContent = '';
+      diventaHost(null);
+    };
     $('intro').textContent = 'Ti hanno invitato a una partita.';
     $('b-entra').onclick = () => {
       const n = nomeScelto(); if (!n) return;
