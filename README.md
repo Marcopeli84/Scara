@@ -1,6 +1,6 @@
 # Scara
 
-Gioco di parole multigiocatore (2-4), ognuno col proprio telefono: https://marcopeli84.github.io/scara/
+Gioco di parole multigiocatore (2-4), ognuno col proprio telefono: https://marcopeli84.github.io/Scara/
 
 Chi crea la partita fa da server (collegamento diretto WebRTC): deve tenere la pagina aperta.
 
