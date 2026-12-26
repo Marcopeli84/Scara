@@ -2,7 +2,8 @@
 
 Gioco di parole multigiocatore (2-4), ognuno col proprio telefono: https://marcopeli84.github.io/Scara/
 
-Chi crea la partita fa da server (collegamento diretto WebRTC): deve tenere la pagina aperta.
+Chi crea la partita fa da server: deve tenere la pagina aperta. I messaggi, cifrati, passano da server di appoggio
+pubblici (broker.emqx.io e broker.hivemq.com), quindi si gioca anche da reti diverse e con i dati mobili.
 
-Componenti di terzi: [PeerJS](https://peerjs.com) (MIT), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT),
+Componenti di terzi: [MQTT.js](https://github.com/mqttjs/MQTT.js) (MIT), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT),
 dizionario derivato da [paroleitaliane](https://github.com/napolux/paroleitaliane) di Francesco Napoletano (MIT, vedi `LICENZE.txt`).

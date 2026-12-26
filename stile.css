@@ -11,6 +11,7 @@ input:not([type=checkbox]){font:inherit;padding:12px;border-radius:10px;border:0
 button{font:inherit;padding:11px 14px;border-radius:10px;border:1px solid #7fa398;background:transparent;color:var(--testo);cursor:pointer}
 button.primario{background:var(--tessera);border-color:var(--tessera);color:var(--inchiostro);font-weight:600}
 button:disabled{opacity:.4}
+button.discreto{border:0;color:var(--tenue);font-size:14px;text-decoration:underline;margin-top:24px}
 #qr{width:220px;margin:0 auto 6px;background:#fff;padding:10px;border-radius:12px}#qr svg{display:block;width:100%;height:auto}
 #lista{list-style:none;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 #lista li{background:#ffffff1f;border-radius:20px;padding:6px 14px}

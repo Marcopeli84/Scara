@@ -4,21 +4,23 @@
   const R = window.Regole;
   const $ = (id) => document.getElementById(id);
   const el = (tag, testo, classe) => { const e = document.createElement(tag); if (testo !== undefined) e.textContent = testo; if (classe) e.className = classe; return e; };
-  const leggi = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
-  const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* memoria piena o vietata */ } };
-  const togli = (k) => { try { localStorage.removeItem(k); } catch (e) { /* niente */ } };
+  const parametri = new URLSearchParams(location.search);
+  /* ?u=2 tiene una memoria separata: serve a provare due giocatori sullo stesso dispositivo. */
+  const spazio = parametri.get('u') ? '-' + parametri.get('u') : '';
+  const leggi = (k) => { try { return JSON.parse(localStorage.getItem(k + spazio)); } catch (e) { return null; } };
+  const scrivi = (k, v) => { try { localStorage.setItem(k + spazio, JSON.stringify(v)); } catch (e) { /* memoria piena o vietata */ } };
+  const togli = (k) => { try { localStorage.removeItem(k + spazio); } catch (e) { /* niente */ } };
   const casuale = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
 
-  const parametri = new URLSearchParams(location.search);
-  const codiceInvito = (parametri.get('p') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8);
+  const codiceInvito = (parametri.get('p') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16);
   /* Server di collegamento locale, solo per le prove sul computer. */
   const prova = ['localhost', '127.0.0.1'].includes(location.hostname) && parametri.get('srv');
-  const opzioniPeer = prova ? { host: 'localhost', port: Number(prova), path: '/', secure: false } : {};
+  const server = prova ? ['ws://localhost:' + Number(prova)] : null;
 
   let token = leggi('scara-token');
   if (!token) { token = casuale(16); scrivi('scara-token', token); }
 
-  let ruolo = null, codice = '', peer = null;
+  let ruolo = null, codice = '', rete = null;
   let V = null;                 /* vista corrente */
   let scadenzaLocale = null;
 
@@ -73,36 +75,33 @@
   function diffondi() {
     salva();
     const ora = Date.now();
-    for (const [id, c] of collegati) if (c.open) c.send({ t: 'stato', vista: R.vista(partita, id, ora) });
+    for (const [id, c] of collegati) c.send({ t: 'stato', vista: R.vista(partita, id, ora) });
     ricevi(R.vista(partita, token, ora));
   }
 
-  function creaPeerHost(tentativo) {
-    peer = new Peer('scara-' + codice, opzioniPeer);
-    peer.on('open', () => { $('stato-attesa').textContent = partita.fase === 'attesa' ? 'Partita pronta: gli altri possono entrare.' : ''; });
-    peer.on('connection', (c) => {
-      let id = null;
-      c.on('data', (m) => {
-        if (!m || typeof m !== 'object') return;
-        c.visto = Date.now();
-        if (m.t === 'entra') { id = accogli(c, m); return; }
-        if (!id || collegati.get(id) !== c) return;
-        if (m.t === 'mossa') comando(id, m, c);
-      });
-      const via = () => { if (id && collegati.get(id) === c) segnaOffline(id); };
-      c.on('close', via); c.on('error', via);
-    });
-    peer.on('disconnected', () => setTimeout(() => { if (peer && !peer.destroyed) peer.reconnect(); }, 1500));
-    peer.on('error', (e) => {
-      if (e.type === 'unavailable-id' && tentativo < 20) { peer.destroy(); setTimeout(() => creaPeerHost(tentativo + 1), 3000); return; }
-      if (e.type !== 'peer-unavailable') $('stato-attesa').textContent = 'Collegamento non riuscito (' + e.type + '). Controlla la rete.';
-    });
+  function apriCanaleHost() {
+    rete = window.Rete.apri(codice, 'host', arrivoHost, (n) => {
+      $('stato-attesa').textContent = n ? 'Partita pronta: gli altri possono entrare.' : 'Rete non raggiungibile, riprovo…';
+    }, server);
+  }
+  const canaleOspite = (id) => ({ visto: Date.now(), open: true, send: (o) => rete.manda('g/' + id, o, o.t === 'ping') });
+
+  function arrivoHost(m) {
+    if (!m || typeof m.da !== 'string') return;
+    const id = m.da.slice(0, 32);
+    if (!id) return;
+    if (id === token) { rete.manda('g/' + id, { t: 'pieno', motivo: 'Questo telefono ha già creato la partita.' }); return; }
+    const c = collegati.get(id);
+    if (m.t === 'entra') { accogli(c || canaleOspite(id), id, m); return; }
+    if (m.t === 'esco') { if (c) segnaOffline(id); return; }
+    /* Un giocatore che qui non risulta collegato deve ripresentarsi. */
+    if (!c) { rete.manda('g/' + id, { t: 'chi' }); return; }
+    c.visto = Date.now();
+    if (m.t === 'mossa') comando(id, m, c);
   }
 
-  function accogli(c, m) {
+  function accogli(c, id, m) {
     const nome = String(m.nome || '').trim().slice(0, 14) || 'Ospite';
-    let id = String(m.token || '').slice(0, 32);
-    if (!id || id === token) return null;
     let g = partita.giocatori.find((x) => x.id === id);
     if (!g && partita.fase !== 'attesa') {
       /* Telefono cambiato: riprende il posto chi ha lo stesso nome ed è scollegato. */
@@ -112,7 +111,7 @@
     if (!g) {
       if (partita.fase !== 'attesa' || partita.giocatori.length >= 4) {
         c.send({ t: 'pieno', motivo: partita.fase !== 'attesa' ? 'La partita è già iniziata. Se eri dentro, usa lo stesso nome.' : 'La partita è al completo (4 giocatori).' });
-        return null;
+        return;
       }
       let n = nome, k = 2;
       while (partita.giocatori.some((x) => x.nome.toLowerCase() === n.toLowerCase())) n = nome + ' ' + k++;
@@ -120,10 +119,10 @@
       partita.giocatori.push(g);
     }
     g.online = true;
+    c.visto = Date.now();
     collegati.set(id, c);
     partita.n++;
     diffondi();
-    return id;
   }
 
   function segnaOffline(id) {
@@ -159,22 +158,24 @@
       if (partita.fase === 'attesa') partita.giocatori = partita.giocatori.filter((g) => g.id === token);
     }
     else {
-      codice = casuale(5);
+      codice = casuale(12);
       partita = R.nuovaPartita();
       partita.giocatori.push({ id: token, nome: $('nome').value.trim().slice(0, 14) || 'Host', online: true });
     }
     disegnaInvito();
-    creaPeerHost(0);
+    apriCanaleHost();
     caricaDizionario().then(disegna).catch(() => avvisa('Dizionario non caricato: ricarica la pagina.'));
     tieniAcceso();
     diffondi();
+    let ultimoGiro = Date.now(), ultimoPing = 0;
     setInterval(() => {
       const ora = Date.now();
+      /* Se il telefono era in pausa, non si dà per perso chi non ha potuto farsi sentire. */
+      if (ora - ultimoGiro > 5000) for (const c of collegati.values()) c.visto = ora;
+      ultimoGiro = ora;
       if (R.scadenzaTempo(partita, ora)) diffondi();
-      for (const [id, c] of collegati) {
-        if (ora - (c.visto || ora) > 15000) { c.close(); segnaOffline(id); }
-        else if (c.open) c.send({ t: 'ping' });
-      }
+      for (const [id, c] of collegati) if (ora - c.visto > 25000) segnaOffline(id);
+      if (ora - ultimoPing > 4000) { ultimoPing = ora; for (const c of collegati.values()) c.send({ t: 'ping', n: partita.n }); }
     }, 1000);
   }
 
@@ -191,41 +192,48 @@
   /* ================= OSPITE ================= */
   let conn = null, ultimoSegnale = 0, mioNome = '', fermato = false;
 
+  const entra = () => { if (conn) conn.send({ t: 'entra', nome: mioNome }); };
+
   function diventaOspite(nome) {
     ruolo = 'ospite'; mioNome = nome; codice = codiceInvito;
     scrivi('scara-ultima', codice);
     $('stato-inizio').textContent = 'Collegamento in corso…';
-    nuovoPeerOspite();
+    apriCanaleOspite();
     tieniAcceso();
     setInterval(() => {
-      if (fermato) return;
-      if (conn && conn.open) conn.send({ t: 'ping' });
-      if (Date.now() - ultimoSegnale > 12000) { ultimoSegnale = Date.now() - 4000; nuovoPeerOspite(); }
-    }, 3000);
+      if (fermato || !conn) return;
+      if (V) conn.send({ t: 'ping' });
+      if (Date.now() - ultimoSegnale > (V ? 14000 : 5000)) {
+        const testo = !conn.open ? 'Rete non raggiungibile, riprovo…' : 'La partita non risponde: chi l’ha creata deve tenere aperto Scara. Riprovo…';
+        $('stato-inizio').textContent = testo; if (V) avvisa(testo);
+        entra();
+      }
+    }, 4000);
   }
 
-  function nuovoPeerOspite() {
-    if (peer) { try { peer.destroy(); } catch (e) { /* già chiuso */ } }
-    conn = null; ultimoSegnale = Date.now();
-    const mio = peer = new Peer(opzioniPeer);
-    mio.on('open', () => {
-      if (mio !== peer) return;
-      const c = conn = mio.connect('scara-' + codice, { reliable: true });
-      c.on('open', () => c.send({ t: 'entra', token, nome: mioNome }));
-      c.on('data', (m) => {
-        if (c !== conn || !m) return;
-        ultimoSegnale = Date.now();
-        if (m.t === 'stato') { $('stato-attesa').textContent = ''; ricevi(m.vista); }
-        else if (m.t === 'errore') errore(m);
-        else if (m.t === 'pieno') { fermato = true; schermo('inizio'); $('stato-inizio').textContent = m.motivo; peer.destroy(); $('b-entra').hidden = false; }
-      });
-      c.on('close', () => { if (c === conn) avvisa('Collegamento perso, riprovo…'); });
-    });
-    mio.on('error', (e) => {
-      if (mio !== peer) return;
-      const testo = e.type === 'peer-unavailable' ? 'Partita non trovata: chi l’ha creata deve tenere aperta la pagina. Riprovo…' : 'Rete non raggiungibile, riprovo…';
-      $('stato-inizio').textContent = testo; if (V) avvisa(testo);
-    });
+  function apriCanaleOspite() {
+    ultimoSegnale = Date.now(); fermato = false;
+    if (rete) rete.chiudi();
+    const mio = rete = window.Rete.apri(codice, 'g/' + token, arrivoOspite, (n) => { if (n) entra(); }, server);
+    conn = {
+      get open() { return mio.collegata(); },
+      send: (o) => mio.manda('host', Object.assign({ da: token }, o), o.t === 'ping')
+    };
+  }
+
+  function arrivoOspite(m) {
+    if (fermato || !m) return;
+    ultimoSegnale = Date.now();
+    if (m.t === 'stato') {
+      if (V && m.vista.n < V.n) return;   /* arrivato in ritardo */
+      $('stato-attesa').textContent = ''; $('stato-inizio').textContent = ''; ricevi(m.vista);
+    } else if (m.t === 'ping') { if (!V || m.n > V.n) entra(); }
+    else if (m.t === 'chi') entra();
+    else if (m.t === 'errore') errore(m);
+    else if (m.t === 'pieno') {
+      fermato = true; rete.chiudi(); V = null; finestra(null); schermo('inizio');
+      $('stato-inizio').textContent = m.motivo; $('b-entra').hidden = false;
+    }
   }
 
   /* ================= COMUNE ================= */
@@ -444,8 +452,13 @@
   $('b-cambia').onclick = () => chiedi('Cambi tutte le 8 lettere e perdi il turno?', () => { bozza = []; invia({ a: 'cambia' }); });
   $('b-zoom').onclick = () => zoomSu(bozza.length ? bozza[bozza.length - 1].i : R.CENTRO, !grande);
   function esci() {
-    if (ruolo === 'host') togli('scara-host'); else togli('scara-ultima');
-    location.href = location.pathname + (prova ? '?srv=' + prova : '');
+    if (ruolo === 'host') {
+      togli('scara-host');
+      for (const c of collegati.values()) c.send({ t: 'pieno', motivo: 'La partita è stata chiusa.' });
+    } else { togli('scara-ultima'); if (conn) conn.send({ t: 'esco' }); }
+    fermato = true;
+    const q = new URLSearchParams(location.search); q.delete('p');
+    setTimeout(() => { location.href = location.pathname + (q.toString() ? '?' + q : ''); }, 500);
   }
   function termina() { finestra(null); R.chiudi(partita, null); diffondi(); }
   function interrompi() {
@@ -478,20 +491,22 @@
     scrivi('scara-nome', n); return n;
   };
   $('nome').value = leggi('scara-nome') || '';
+  let nascostoDa = 0;
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden || !ruolo) return;
+    if (document.hidden) { nascostoDa = Date.now(); return; }
+    if (!ruolo || fermato) return;
     tieniAcceso();
-    if (ruolo === 'host') { if (peer && peer.disconnected && !peer.destroyed) peer.reconnect(); diffondi(); }
-    else if (!fermato && (!conn || !conn.open)) nuovoPeerOspite();
+    if (rete && nascostoDa && Date.now() - nascostoDa > 3000) rete.riconnetti();
+    if (ruolo === 'host') diffondi(); else entra();
   });
 
   if (codiceInvito) {
     $('b-entra').hidden = false;
     /* Anche chi arriva da un invito può aprire una partita sua. */
-    $('b-crea').textContent = 'Crea una nuova partita'; $('b-crea').classList.remove('primario');
+    $('b-crea').textContent = 'Crea una nuova partita'; $('b-crea').className = 'discreto';
     $('b-crea').onclick = () => {
       if (!nomeScelto()) return;
-      if (ruolo === 'ospite') { fermato = true; conn = null; if (peer) peer.destroy(); }
+      if (ruolo === 'ospite') { fermato = true; conn = null; rete.chiudi(); }
       history.replaceState(null, '', location.pathname + (prova ? '?srv=' + prova : ''));
       $('b-entra').hidden = true; $('stato-inizio').textContent = '';
       diventaHost(null);
@@ -500,7 +515,7 @@
     $('b-entra').onclick = () => {
       const n = nomeScelto(); if (!n) return;
       $('b-entra').hidden = true;
-      if (ruolo === 'ospite') { fermato = false; mioNome = n; nuovoPeerOspite(); } else diventaOspite(n);
+      if (ruolo === 'ospite') { mioNome = n; apriCanaleOspite(); } else diventaOspite(n);
     };
     /* Pagina ricaricata durante la partita: rientra da solo. */
     if (leggi('scara-ultima') === codiceInvito && $('nome').value) $('b-entra').click();
