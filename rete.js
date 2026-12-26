@@ -1,9 +1,9 @@
 /* Scara: i messaggi passano da server di appoggio pubblici (MQTT su WebSocket), cifrati.
    Ogni telefono si collega solo in uscita: funziona con Wi-Fi diverse e con i dati mobili.
-   Si usano due server insieme: se uno non risponde resta l'altro. */
+   Si usano tre server insieme: se uno non risponde restano gli altri. Il primo usa la porta 443, che passa quasi ovunque. */
 (function () {
   'use strict';
-  const SERVER = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+  const SERVER = ['wss://mqtt.eclipseprojects.io:443/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
   const testo = new TextEncoder(), lettore = new TextDecoder();
   const impronta = async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', testo.encode(s)));
   const esa = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');

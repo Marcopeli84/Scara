@@ -80,6 +80,7 @@
   }
 
   function apriCanaleHost() {
+    $('stato-attesa').textContent = 'Collegamento in corso…';
     rete = window.Rete.apri(codice, 'host', arrivoHost, (n) => {
       $('stato-attesa').textContent = n ? 'Partita pronta: gli altri possono entrare.' : 'Rete non raggiungibile, riprovo…';
     }, server);
