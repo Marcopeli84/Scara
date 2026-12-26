@@ -154,7 +154,10 @@
 
   function diventaHost(salvata) {
     ruolo = 'host';
-    if (salvata) { codice = salvata.codice; partita = salvata.partita; for (const g of partita.giocatori) g.online = g.id === token; }
+    if (salvata) { codice = salvata.codice; partita = salvata.partita; for (const g of partita.giocatori) g.online = g.id === token;
+      /* In attesa stesso codice, quindi stesso link: gli ospiti rientrano da soli. */
+      if (partita.fase === 'attesa') partita.giocatori = partita.giocatori.filter((g) => g.id === token);
+    }
     else {
       codice = casuale(5);
       partita = R.nuovaPartita();
@@ -476,7 +479,7 @@
     if (leggi('scara-ultima') === codiceInvito && $('nome').value) $('b-entra').click();
   } else {
     const salvata = leggi('scara-host');
-    if (salvata && salvata.partita && salvata.partita.fase !== 'attesa' && Date.now() - salvata.quando < 24 * 3600e3) {
+    if (salvata && salvata.partita && Date.now() - salvata.quando < 24 * 3600e3) {
       $('b-riprendi').hidden = false;
       $('b-riprendi').onclick = () => diventaHost(salvata);
     }
