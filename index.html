@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14433b">
+<title>Scara · gioco di parole</title>
+<link rel="stylesheet" href="stile.css">
+</head>
+<body>
+
+<section id="s-inizio" class="schermo">
+  <h1>Scara<span>★</span></h1>
+  <p id="intro" class="tenue">Gioco di parole, da 2 a 4 giocatori, ognuno col suo telefono.</p>
+  <label for="nome">Il tuo nome</label>
+  <input id="nome" maxlength="14" autocomplete="nickname">
+  <button id="b-crea" class="primario">Crea partita</button>
+  <button id="b-riprendi" hidden>Riprendi la partita in corso</button>
+  <button id="b-entra" class="primario" hidden>Entra nella partita</button>
+  <p id="stato-inizio" class="tenue" role="status"></p>
+</section>
+
+<section id="s-attesa" class="schermo" hidden>
+  <h2>In attesa dei giocatori</h2>
+  <div id="invito">
+    <div id="qr"></div>
+    <p class="tenue">Inquadra il QR con la fotocamera</p>
+    <button id="b-link">Condividi il link</button>
+  </div>
+  <ul id="lista"></ul>
+  <fieldset id="opzioni">
+    <legend>Regole della partita</legend>
+    <label class="riga"><input type="checkbox" id="o-tempo" checked> Clessidra 2 minuti a turno</label>
+    <label class="riga"><input type="checkbox" id="o-bonus" checked> Caselle bonus valide ogni volta</label>
+    <label class="riga"><input type="checkbox" id="o-sigle" checked> Sigle di 2 lettere (province, NN)</label>
+    <label class="riga"><input type="checkbox" id="o-estere"> Aggiungi J K W X Y (135 tessere)</label>
+  </fieldset>
+  <button id="b-avvia" class="primario" hidden>Inizia la partita</button>
+  <p id="stato-attesa" class="tenue" role="status"></p>
+</section>
+
+<section id="s-gioco" class="schermo" hidden>
+  <header>
+    <div id="punteggi"></div>
+    <div id="barra"><strong id="turno"></strong><span id="tempo"></span></div>
+  </header>
+  <div id="cornice"><div id="tabellone"></div></div>
+  <div id="sotto">
+    <p id="anteprima" role="status"></p>
+    <div id="leggio"></div>
+    <div id="comandi">
+      <button id="b-conferma" class="primario">Conferma</button>
+      <button id="b-annulla">Ritira</button>
+      <button id="b-mescola">Mescola</button>
+      <button id="b-passa">Passo</button>
+      <button id="b-cambia" hidden>Cambia 8</button>
+      <button id="b-zoom">Zoom</button>
+    </div>
+    <p class="tenue"><span id="sacco"></span></p>
+    <ul id="registro"></ul>
+    <details>
+      <summary>Regole e legenda</summary>
+      <ul>
+        <li><b class="p2L">2L</b> <b class="p3L">3L</b> moltiplicano la lettera, <b class="p2P">2P</b> <b class="p3P">3P</b> la parola.</li>
+        <li>La prima parola passa da ★ e vale doppio.</li>
+        <li>Premi: 6 lettere 10 punti, 7 lettere 30, 8 lettere 50; parola SCARABEO o SCARABEI 100. Ogni premio vale 10 in più senza jolly.</li>
+        <li>Il jolly ★ vale quanto la lettera che sostituisce. Nel tuo turno puoi riprenderne uno: tocca la lettera uguale sul leggio, poi il jolly sul tabellone.</li>
+        <li>Cambio lettere solo con 8 vocali o 8 consonanti senza jolly: si perde il turno.</li>
+        <li>No nomi propri. Se il dizionario non conosce una parola puoi chiedere al tavolo di accettarla.</li>
+        <li>Fine: sacchetto vuoto e un leggio finito. Chi chiude prende i punti rimasti agli altri, che li perdono. Un jolly rimasto vale 30.</li>
+      </ul>
+    </details>
+    <button id="b-fine" hidden>Termina la partita</button>
+    <button id="b-esci">Esci</button>
+  </div>
+</section>
+
+<div id="velo" hidden><div id="finestra" role="dialog" aria-modal="true"></div></div>
+<div id="avviso" role="alert" hidden></div>
+
+<script src="lib/peerjs.min.js"></script>
+<script src="lib/qrcode.js"></script>
+<script src="regole.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
